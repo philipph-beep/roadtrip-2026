@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>June Road Trip 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --base03: #f2f8f6; --base02: #ffffff; --base01: #7A9D96;
+    --base00: #5a8a82; --base0:  #2a5060; --base1:  #1a3d4a; --base2: #00303F;
+    --yellow: #DCAE1D; --orange: #d4790f; --red: #c0392b;
+    --magenta: #b5179e; --violet: #5a6abf; --blue: #1a6b9a;
+    --cyan: #7A9D96; --green: #2a8a70;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--base03); color: var(--base0); min-height: 100vh; padding: 2rem 1.5rem 4rem; }
+
+  /* ── Header ── */
+  .trip-header { text-align: center; margin-bottom: 2rem; }
+  .trip-header h1 { font-size: clamp(1.8rem,4vw,2.8rem); font-weight: 800; color: var(--base2); letter-spacing: -0.02em; margin-bottom: 0.3rem; }
+  .trip-header h1 span { color: var(--yellow); }
+  .trip-header .subtitle { color: var(--base01); font-size: 0.95rem; margin-bottom: 1.5rem; }
+
+  /* ── Stats ── */
+  .stats-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-bottom: 1.2rem; }
+  .stat-chip { background: var(--base02); border: 1px solid var(--base01); border-radius: 999px; padding: 0.4rem 0.9rem; font-size: 0.82rem; display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+  .stat-chip .value { font-weight: 700; color: var(--base2); }
+  .stat-chip .label { color: var(--base01); }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; justify-content: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+  .tab-btn { background: var(--base02); border: 1px solid var(--base01); color: var(--base0); padding: 0.4rem 1.4rem; border-radius: 999px; cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: all 0.15s; }
+  .tab-btn.active { background: var(--yellow); border-color: var(--yellow); color: var(--base2); }
+  .tab-btn:hover:not(.active) { border-color: var(--base0); color: var(--base1); }
+
+  /* ── Grid ── */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; max-width: 1400px; margin: 0 auto; }
+
+  /* ── Cards ── */
+  .card { background: var(--base02); border: 1px solid #CAE4DB; border-radius: 12px; padding: 1rem 1.1rem 0.9rem; display: flex; flex-direction: column; gap: 0.55rem; transition: transform 0.15s, box-shadow 0.15s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(0,48,63,0.12); }
+  .card.tag-flight { border-color: var(--blue); }
+
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+  .date-block .date { font-size: 0.95rem; font-weight: 700; color: var(--base2); }
+  .date-block .weekday { font-size: 0.68rem; color: var(--base01); text-transform: uppercase; letter-spacing: 0.07em; }
+  .day-number { font-size: 0.68rem; color: var(--base01); white-space: nowrap; padding-top: 0.15rem; }
+  .plan-text { font-size: 0.9rem; font-weight: 600; color: var(--base1); line-height: 1.3; }
+
+  /* ── Badges ── */
+  .badges { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+  .badge { font-size: 0.7rem; font-weight: 600; border-radius: 5px; padding: 0.18rem 0.5rem; white-space: nowrap; border: 1px solid transparent; }
+  .badge-sleep   { background: #e0f2ee; color: var(--cyan);    border-color: #7A9D96; }
+  .bm0 { background: #f2f8f6; color: var(--base01); border-color: #CAE4DB; }
+  .bm1 { background: #edf7f0; color: var(--green);  border-color: #a5c9a0; }
+  .bm2 { background: #fdf7e0; color: #a07b00;       border-color: #e8cc6a; }
+  .bm3 { background: #fdf0e0; color: var(--orange); border-color: #e8b46a; }
+  .bm4 { background: #fde8e8; color: var(--red);    border-color: #e89a9a; }
+  .bt             { background: var(--base03); color: var(--base0);   border-color: var(--base01); }
+  .bt.t-hike      { background: #edf7f0; color: var(--green);   border-color: #a5c9a0; }
+  .bt.t-drive     { background: #fdf7e0; color: #a07b00;        border-color: #e8cc6a; }
+  .bt.t-city      { background: #eeedf8; color: var(--violet);  border-color: #9fa8da; }
+
+  /* ── Item boxes ── */
+  .items { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
+  .item-box { background: #f2f8f6; border: 1px solid #CAE4DB; border-radius: 6px; padding: 0.28rem 0.6rem; font-size: 0.78rem; color: var(--base0); line-height: 1.4; }
+  .item-box.tbd { color: var(--base01); font-style: italic; border-style: dashed; }
+
+  /* ── Activity bars + accom ── */
+  .card-bottom { display: flex; flex-direction: column; gap: 0.3rem; padding-top: 0.15rem; border-top: 1px solid #CAE4DB; margin-top: 0.1rem; }
+  .bar-row { display: flex; align-items: center; gap: 0.5rem; }
+  .bar-icon { font-size: 0.72rem; width: 1.1rem; text-align: center; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 5px; background: #d4eae4; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .bar-fill.hike  { background: var(--green); }
+  .bar-fill.drive { background: var(--blue); }
+  .bar-fill.drive.dh { background: var(--orange); }
+  .bar-fill.drive.di { background: var(--red); }
+  .bar-label { font-size: 0.68rem; color: var(--base01); min-width: 42px; text-align: right; white-space: nowrap; }
+  .bar-label.v { color: var(--base0); }
+  .accom-line { font-size: 0.72rem; color: var(--base01); padding-left: 0.1rem; }
+  .accom-line.known { color: var(--base0); }
+
+  /* ── AllTrails link ── */
+  .trails-link { font-size: 0.7rem; color: var(--green); text-decoration: none; opacity: 0.8; align-self: flex-start; }
+  .trails-link:hover { opacity: 1; text-decoration: underline; }
+
+  /* ── Week dividers ── */
+  .week-label { grid-column: 1/-1; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--base01); border-bottom: 1px solid #CAE4DB; padding-bottom: 0.3rem; margin-top: 0.5rem; }
+  .week-label:first-child { margin-top: 0; }
+
+  /* ── Map ── */
+  #map { height: calc(100vh - 260px); min-height: 500px; border-radius: 12px; border: 1px solid #CAE4DB; max-width: 1400px; margin: 0 auto; }
+  .leaflet-popup-content-wrapper { background: var(--base02) !important; border: 1px solid #CAE4DB !important; border-radius: 8px !important; color: var(--base0) !important; box-shadow: 0 4px 20px rgba(0,48,63,0.15) !important; }
+  .leaflet-popup-content { margin: 10px 14px !important; }
+  .leaflet-popup-tip { background: var(--base02) !important; }
+  .leaflet-popup-close-button { color: var(--base01) !important; }
+  .leaflet-tooltip { background: var(--base02) !important; border: 1px solid #CAE4DB !important; color: var(--base0) !important; box-shadow: 0 3px 12px rgba(0,48,63,0.15) !important; border-radius: 6px !important; padding: 7px 10px !important; }
+  .leaflet-tooltip::before { border-top-color: #CAE4DB !important; }
+  .mp-day  { font-size: 0.68rem; color: var(--base01); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
+  .mp-plan { font-size: 0.9rem; font-weight: 600; color: var(--base2); margin-bottom: 4px; }
+  .mp-meta { font-size: 0.75rem; color: var(--base0); display: flex; gap: 10px; margin-bottom: 3px; }
+  .mp-sleep { font-size: 0.72rem; color: var(--cyan); }
+
+  @media (max-width: 600px) {
+    body { padding: 1rem 0.75rem 3rem; }
+    .grid { grid-template-columns: 1fr; }
+    #map { height: calc(100vh - 300px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="trip-header">
+  <h1>June Road Trip <span>2026</span></h1>
+  <p class="subtitle">Jun 17 – Jul 4 &nbsp;·&nbsp; YVR → Victoria → Olympic NP → Portland → Redwoods → Stanford</p>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('cards')">Cards</button>
+    <button class="tab-btn" onclick="showTab('map')">Map</button>
+  </div>
+</div>
+
+<div id="tab-cards">
+  <div class="grid" id="grid"></div>
+</div>
+<div id="tab-map" style="display:none">
+  <div id="map"></div>
+</div>
+
+<script>
+const MAX_HIKE = 20, MAX_DRIVE = 368;
+const ORIGIN = [49.1967, -123.1815]; // YVR
+
+const days = [
+  { date:"2026-06-17", day:"Wed", plan:"YVR → Vancouver",
+    sleep:"Vancouver", accom:"my place", coord:[49.2827,-123.1207],
+    miles:0, hikingKm:0, tags:[],
+    items:["Fly into YVR","Travel to Vancouver"] },
+
+  { date:"2026-06-18", day:"Thu", plan:"Vancouver",
+    sleep:"Vancouver", accom:"my place", coord:[49.2827,-123.1207],
+    miles:0, hikingKm:0, tags:[],
+    items:["Free day in Vancouver"] },
+
+  { date:"2026-06-19", day:"Fri", plan:"Ferry → Sea to Sky → Garibaldi",
+    sleep:"Garibaldi Campground", accom:"camping", coord:[49.9172,-123.1028],
+    miles:127, hikingKm:6, tags:["drive","hike"],
+    items:[
+      "Swartz Bay → Tsawwassen ferry",
+      "Scenic Sea to Sky highway drive",
+      "🥾 Hike in to Garibaldi campsite — 6 km, 700 m gain"] },
+
+  { date:"2026-06-20", day:"Sat", plan:"Panorama Ridge",
+    sleep:"Porteau Cove", accom:"camping", coord:[49.5567,-123.2372],
+    miles:30, hikingKm:20, tags:["hike"],
+    link:"https://www.alltrails.com/trail/canada/british-columbia/panorama-ridge",
+    items:[
+      "🥾 Panorama Ridge summit & descent — 20 km, 800 m gain",
+      "Drive to Porteau Cove",
+      "Beach & camp at Porteau Cove"] },
+
+  { date:"2026-06-21", day:"Sun", plan:"Squamish Chief → Victoria",
+    sleep:"Victoria", accom:"my place", coord:[48.4284,-123.3656],
+    miles:127, hikingKm:6, tags:["hike","drive"],
+    items:[
+      "🥾 Stawamus Chief — 6 km, 650 m gain",
+      "Horseshoe Bay → Nanaimo ferry",
+      "Drive to Victoria"] },
+
+  { date:"2026-06-22", day:"Mon", plan:"Juan de Fuca Trail",
+    sleep:"Victoria", accom:"my place", coord:[48.4284,-123.3656],
+    miles:139, hikingKm:12, tags:["hike","drive"],
+    items:[
+      "🥾 Juan de Fuca Trail",
+      "🥾 Sombrio Beach",
+      "🥾 Mystic Beach",
+      {text:"Either camping or return to Victoria", tbd:true}] },
+
+  { date:"2026-06-23", day:"Tue", plan:"Victoria",
+    sleep:"Victoria", accom:"my place", coord:[48.4284,-123.3656],
+    miles:0, hikingKm:0, tags:["hike"],
+    items:[
+      "🥾 Goldstream Park",
+      "Inner Harbour",
+      "Dallas Road waterfront",
+      "🍺"] },
+
+  { date:"2026-06-24", day:"Wed", plan:"Ferry to Olympic NP",
+    sleep:"Fairholme Campground", accom:"camping", coord:[48.0617,-123.8038],
+    waypoints:[[48.1173,-123.4307],[47.9196,-124.6374],[47.8602,-123.9349]],
+    miles:174, hikingKm:8, tags:["hike","drive"],
+    items:[
+      "Victoria → Port Angeles ferry",
+      "🥾 Rialto Beach — 5 km",
+      "🥾 Hoh Rainforest — 3 km",
+      "Camp at Fairholme"] },
+
+  { date:"2026-06-25", day:"Thu", plan:"Mt Storm King → Seattle",
+    sleep:"Seattle", accom:"hotel in town", coord:[47.6062,-122.3321],
+    miles:111, hikingKm:7, tags:["hike","drive","city"],
+    items:[
+      "🥾 Mt Storm King — 7 km, 650 m gain",
+      "Drive to Seattle",
+      "City day in Seattle"] },
+
+  { date:"2026-06-26", day:"Fri", plan:"Seattle → Portland",
+    sleep:"Portland", accom:"camping or hotel", coord:[45.5051,-122.6750],
+    waypoints:[[46.1912,-122.1944],[45.5753,-122.1276]],
+    miles:174, hikingKm:0, tags:["drive","city"],
+    items:[
+      "Drive Seattle → Portland",
+      "Mt St. Helens lookout",
+      "Wahkeena Falls",
+      "City day in Portland"] },
+
+  { date:"2026-06-27", day:"Sat", plan:"Portland → Oregon Coast",
+    sleep:"Jessie M. Honeyman Campground", accom:"camping", coord:[43.9826,-124.1009],
+    waypoints:[[44.1373,-124.1270]],
+    miles:163, hikingKm:0, tags:["drive"],
+    items:[
+      "Coastal drive south",
+      "Heceta Head Lighthouse",
+      "Sandboard rental",
+      "🏂 Oregon Dunes"] },
+
+  { date:"2026-06-28", day:"Sun", plan:"Oregon Dunes → Redwoods",
+    sleep:"Burlington Redwoods Campground", accom:"camping", coord:[40.3432,-123.9770],
+    waypoints:[[43.7187,-124.1237],[42.0892,-124.3587],[41.3549,-124.0196]],
+    miles:300, hikingKm:5, tags:["hike","drive"],
+    items:[
+      "🏂 John Dellenback Dunes",
+      "Samuel H. Boardman State Scenic Corridor",
+      "🌲 Prairie Creek — elk meadow",
+      "🌲 Grove of Titans"] },
+
+  { date:"2026-06-29", day:"Mon", plan:"Redwoods → Stanford",
+    sleep:"Stanford", accom:"fede's place", coord:[37.4275,-122.1697],
+    waypoints:[[39.3077,-123.8004],[38.0685,-122.8714]],
+    miles:260, hikingKm:0, tags:["drive"],
+    items:[
+      "🌲 Redwoods — morning walk",
+      "Mendocino Headlands",
+      "Point Reyes National Seashore",
+      "Drive to Stanford"] },
+
+  { date:"2026-06-30", day:"Tue", plan:"California TBD",
+    sleep:"Stanford", accom:"fede's place", coord:[37.4275,-122.1697],
+    miles:0, hikingKm:0, tags:[],
+    items:[{text:"Plan TBD", tbd:true}] },
+
+  { date:"2026-07-01", day:"Wed", plan:"California TBD",
+    sleep:"Stanford", accom:"fede's place", coord:[37.4275,-122.1697],
+    miles:0, hikingKm:0, tags:[],
+    items:[{text:"Plan TBD", tbd:true}] },
+
+  { date:"2026-07-02", day:"Thu", plan:"California TBD",
+    sleep:"Stanford", accom:"fede's place", coord:[37.4275,-122.1697],
+    miles:0, hikingKm:0, tags:[],
+    items:[{text:"Plan TBD", tbd:true}] },
+
+  { date:"2026-07-03", day:"Fri", plan:"SF / Michi's birthday 🎂",
+    sleep:"Stanford", accom:"fede's place", coord:[37.4275,-122.1697],
+    miles:0, hikingKm:0, tags:["city"],
+    items:[
+      "Day in San Francisco",
+      "🎉 Michi's birthday celebration",
+      {text:"Details TBD", tbd:true}] },
+
+  { date:"2026-07-04", day:"Sat", plan:"Flight back home",
+    sleep:"—", accom:null, coord:[37.6213,-122.3790],
+    miles:0, hikingKm:0, tags:[],
+    items:["✈️ Flight back home"] },
+];
+
+const TAG_LABEL = {
+  hike:  { text:"🥾 hike",  cls:"t-hike" },
+  drive: { text:"🚗 drive", cls:"t-drive" },
+  city:  { text:"🏙️ city",  cls:"t-city" },
+};
+const ACCOM_ICON = { "my place":"🏠", "fede's place":"🏠", "hotel in town":"🏨", "camping":"🏕️", "camping or hotel":"🏕️" };
+
+function milesCls(m) {
+  return m===0?"bm0":m<100?"bm1":m<175?"bm2":m<250?"bm3":"bm4";
+}
+function driveCls(m) {
+  return m>=300?"drive di":m>=175?"drive dh":"drive";
+}
+function fmtDate(str) {
+  return new Date(str+"T00:00:00").toLocaleDateString("en-CA",{month:"short",day:"numeric"});
+}
+
+const weeks = [
+  {label:"Week 1 — British Columbia", start:0},
+  {label:"Week 2 — Pacific Northwest", start:7},
+  {label:"Week 3 — California", start:12},
+];
+
+// ── Build cards ──
+const grid = document.getElementById("grid");
+let wi = 0;
+days.forEach((d, i) => {
+  if (wi < weeks.length && weeks[wi].start === i) {
+    const sep = document.createElement("div");
+    sep.className = "week-label";
+    sep.textContent = weeks[wi++].label;
+    grid.appendChild(sep);
+  }
+
+  const tagBadges = d.tags.filter(t=>TAG_LABEL[t])
+    .map(t=>`<span class="badge bt ${TAG_LABEL[t].cls}">${TAG_LABEL[t].text}</span>`).join("");
+
+  const itemsHtml = d.items.map(item => {
+    const tbd = typeof item==="object"&&item.tbd;
+    const text = typeof item==="object"?item.text:item;
+    return `<div class="item-box${tbd?" tbd":""}">${text}</div>`;
+  }).join("");
+
+  const hikeW  = Math.round(d.hikingKm/MAX_HIKE*100);
+  const driveW = Math.round(d.miles/MAX_DRIVE*100);
+
+  const accomLine = d.accom
+    ? `<div class="accom-line known">${ACCOM_ICON[d.accom]||"🏠"} ${d.sleep}</div>`
+    : "";
+
+  const card = document.createElement("div");
+  card.className = "card" + (d.tags.includes("flight")?" tag-flight":"");
+  card.innerHTML = `
+    <div class="card-top">
+      <div class="date-block">
+        <div class="date">${fmtDate(d.date)}</div>
+        <div class="weekday">${d.day}</div>
+      </div>
+      <div class="day-number">Day ${i+1}</div>
+    </div>
+    <div class="plan-text">${d.plan}</div>
+    <div class="badges">
+      ${tagBadges}
+    </div>
+    ${d.link?`<a class="trails-link" href="${d.link}" target="_blank">AllTrails →</a>`:""}
+    <div class="items">${itemsHtml}</div>
+    <div class="card-bottom">
+      <div class="bar-row">
+        <span class="bar-icon">🥾</span>
+        <div class="bar-track"><div class="bar-fill hike" style="width:${hikeW}%"></div></div>
+        <span class="bar-label${d.hikingKm>0?" v":""}">${d.hikingKm>0?d.hikingKm+" km":"—"}</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-icon">🚗</span>
+        <div class="bar-track"><div class="bar-fill ${driveCls(d.miles)}" style="width:${driveW}%"></div></div>
+        <span class="bar-label${d.miles>0?" v":""}">${d.miles>0?d.miles+" mi":"—"}</span>
+      </div>
+      ${accomLine}
+    </div>`;
+  grid.appendChild(card);
+});
+
+
+// ── Tab switching ──
+let mapReady = false;
+function showTab(name) {
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.textContent.toLowerCase()===name));
+  document.getElementById("tab-cards").style.display = name==="cards"?"":"none";
+  document.getElementById("tab-map").style.display   = name==="map"?"":"none";
+  if (name==="map"&&!mapReady) { initMap(); mapReady=true; }
+}
+
+// ── Map ──
+function segColor(miles) {
+  if (miles===0) return "#7A9D96";
+  if (miles<100) return "#2a8a70";
+  if (miles<175) return "#DCAE1D";
+  if (miles<250) return "#d4790f";
+  return "#c0392b";
+}
+
+function tooltip(d, i) {
+  const meta = [
+    d.miles>0?`🚗 ${d.miles} mi`:"",
+    d.hikingKm>0?`🥾 ${d.hikingKm} km`:"",
+  ].filter(Boolean).join("&nbsp;&nbsp;");
+  return `<div class="mp-day">Day ${i+1} · ${d.day} ${fmtDate(d.date)}</div>
+          <div class="mp-plan">${d.plan}</div>
+          ${meta?`<div class="mp-meta">${meta}</div>`:""}
+          <div class="mp-sleep">🛏 ${d.sleep}</div>`;
+}
+
+function initMap() {
+  const map = L.map("map").setView([44.5,-123.5],6);
+
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CARTO</a>',
+    subdomains:"abcd", maxZoom:19
+  }).addTo(map);
+
+  // Draw segments
+  let prev = ORIGIN;
+  days.forEach((d,i)=>{
+    const cur = d.coord;
+    const moved = prev[0]!==cur[0]||prev[1]!==cur[1];
+    if (moved) {
+      const path = [prev, ...(d.waypoints||[]), cur];
+      L.polyline(path,{
+        color: segColor(d.miles), weight:3.5, opacity:0.85
+      }).addTo(map)
+        .bindTooltip(tooltip(d,i),{sticky:true,className:"leaflet-tooltip"})
+        .bindPopup(tooltip(d,i));
+    }
+    prev=cur;
+  });
+
+  // Markers per unique location
+  const seen = {};
+  // YVR origin
+  L.circleMarker(ORIGIN,{radius:6,fillColor:"#DCAE1D",color:"#ffffff",weight:2,fillOpacity:1})
+   .addTo(map).bindPopup("<strong style='color:#00303F'>YVR</strong><br><span style='color:#7A9D96;font-size:0.8rem'>Trip start</span>");
+
+  days.forEach((d,i)=>{
+    const key = d.coord.join(",");
+    if (!seen[key]) {
+      seen[key] = {coord:d.coord,sleep:d.sleep,nights:[]};
+    }
+    seen[key].nights.push(`Day ${i+1}`);
+  });
+
+  Object.values(seen).forEach(loc=>{
+    L.circleMarker(loc.coord,{
+      radius:6, fillColor:"#7A9D96", color:"#ffffff", weight:2, fillOpacity:1
+    }).addTo(map).bindPopup(
+      `<strong style='color:#00303F'>${loc.sleep}</strong><br>`+
+      `<span style='color:#7A9D96;font-size:0.78rem'>${loc.nights.join(", ")}</span>`
+    );
+  });
+
+  // Fit bounds to route
+  const all = [ORIGIN, ...days.map(d=>d.coord)];
+  map.fitBounds(L.latLngBounds(all).pad(0.1));
+}
+</script>
+</body>
+</html>
